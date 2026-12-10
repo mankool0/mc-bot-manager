@@ -73,6 +73,18 @@ elif not result["ok"]:
 - Plugins live as long as the game runs. A manager reconnect does not unload them, and loading again at startup simply replaces them.
 - `bot.unload_plugin(name)` stops one, and `bot.list_plugins()` shows what is loaded.
 
+## From a mod
+
+A mod already in the game can run as a plugin too, with no source sent: it calls
+`PluginHost.get().register(name, plugin)` on the game thread with its own `ClientPlugin`. From then on
+it is like a loaded plugin: scripts reach it by `name`, it shows in `bot.list_plugins()`, a throw from
+one of its hooks fails it, and a later load or register under the same name replaces it. `register`
+returns false when `onLoad` threw.
+
+A mod that must also run without mc-bot-manager finds the class by reflection and implements the two
+interfaces with `java.lang.reflect.Proxy`, so it has no compile-time tie to this mod. It should use
+only the message calls then: the hook interfaces take Minecraft's classes under Mojang's names.
+
 ## On 1.21.x
 
 Before 26.1 the game runs under intermediary names (`class_746` for `LocalPlayer`), so source written with Mojang's names cannot compile against it directly. On those versions the first load does three things:

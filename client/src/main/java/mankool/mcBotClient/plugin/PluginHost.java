@@ -210,6 +210,31 @@ public final class PluginHost {
         send(Protocol.ClientToManagerMessage.newBuilder().setPluginLoadResult(reply.setOk(true)));
     }
 
+    /**
+     * A plugin another mod in the game supplies, under {@code name}: run as a compiled one is from here on, replacing
+     * any plugin of that name, and told to the scripts the same way. Game thread only. A mod reaches this by
+     * reflection, so it needs no compile-time tie to this one. False when its {@code onLoad} threw: it is failed and
+     * reported, as a compiled one would be.
+     */
+    public boolean register(String name, ClientPlugin plugin) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null || !client.isSameThread()) {
+            throw new IllegalStateException("register is for the game thread");
+        }
+        unload(name);
+        Loaded loaded = new Loaded(name, plugin, null);
+        plugins.put(name, loaded);
+        rebuild();
+        try {
+            plugin.onLoad(loaded);
+        } catch (Throwable t) {
+            fail(loaded, t);
+            return false;
+        }
+        LOGGER.info("Registered plugin {} from {}", name, plugin.getClass().getName());
+        return true;
+    }
+
     public void unload(String name) {
         Loaded p = plugins.remove(name);
         if (p == null) {
@@ -354,6 +379,7 @@ public final class PluginHost {
     private final class Loaded implements PluginContext {
         final String name;
         final ClientPlugin plugin;
+        /** Null for one a mod registered: its classes are the mod's own. */
         final PluginClassLoader loader;
         final Logger logger;
         boolean alive = true;
