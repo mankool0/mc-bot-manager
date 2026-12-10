@@ -38,6 +38,9 @@ QHash<QString, QString> bundledJars();
 
 Outcome syncInstance(const QString &prismPath, const QString &instanceId);
 
+// The instance's game directory by Prism's rule, whether or not it exists yet.
+QString gameDir(const QString &prismPath, const QString &instanceId);
+
 // Every instance a configured bot uses, deduplicated.
 QVector<Outcome> syncUsedInstances(const QString &prismPath);
 

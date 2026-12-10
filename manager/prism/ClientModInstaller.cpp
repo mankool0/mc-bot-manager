@@ -126,6 +126,11 @@ QHash<QString, QString> bundledJars()
     return jars;
 }
 
+QString gameDir(const QString &prismPath, const QString &instanceId)
+{
+    return gameRoot(prismPath + "/instances/" + instanceId);
+}
+
 Outcome syncInstance(const QString &prismPath, const QString &instanceId)
 {
     Outcome outcome;

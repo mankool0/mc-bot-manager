@@ -282,7 +282,8 @@ PYBIND11_EMBEDDED_MODULE(bot, m) {
               "Get network stats dict",
               py::arg("bot_name") = "");
     def_action("list_all", &PythonAPI::listAllBots,
-               "List all bot names");
+               "Every configured bot as a dict: name, status, instance (its Prism instance) and game_dir "
+               "(that instance's game directory, or None with no Prism path or instance set)");
 
     def_action("set_hotkeys", &PythonAPI::setHotkeys,
                "Set which keys this bot's game reports as `hotkey_pressed` events, replacing whatever "

@@ -619,6 +619,10 @@ List all bots with their status.
 
 - `name` (`str`) - Bot name
 - `status` (`str`) - Bot status ("Offline", "Starting", "Online", "Stopping", "Error")
+- `instance` (`str`) - Its Prism instance, empty when none is set
+- `game_dir` (`str` or `None`) - That instance's game directory by Prism's rule (`.minecraft` only
+  where the instance already has one and no `minecraft`), whether or not it exists yet; `None` with
+  no Prism path or no instance set
 
 ```python
 bots = bot.list_all()

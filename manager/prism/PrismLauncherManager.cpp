@@ -353,6 +353,13 @@ qint64 PrismLauncherManager::getPrismGUIPid()
     return 0;
 }
 
+QString PrismLauncherManager::gameDir(const BotInstance *bot)
+{
+    PrismConfig *cfg = instance().prismConfig;
+    if (!bot || !cfg || cfg->prismPath.isEmpty() || bot->instance.isEmpty()) return QString();
+    return ClientModInstaller::gameDir(cfg->prismPath, bot->instance);
+}
+
 QString PrismLauncherManager::hookSocketPath()
 {
 #ifdef Q_OS_WIN
