@@ -304,6 +304,8 @@ struct BotInstance : public BotConfig {
 
     QProcess* process = nullptr;
     qint64 minecraftPid = 0;
+    // The latest launch's startup timeout; an earlier launch's, firing later, does nothing.
+    quint64 startupTimeoutSerial = 0;
 
     // Network statistics
     qint64 bytesReceived = 0;
@@ -779,6 +781,7 @@ private:
     QMap<QString, std::shared_ptr<WorldAutoSaver>> m_sharedWorldSavers;
     QSet<QString> silentMessageIds;
     bool m_logModuleChanges = true;
+    quint64 m_startupTimeoutSerial = 0;
     bool m_logActionSuccess = true;
     PendingRequestMap<QList<bool>> m_pendingCanReachBlocks;
     PendingRequestMap<bool> m_pendingHoldAttackStatus;

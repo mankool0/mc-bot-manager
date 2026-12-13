@@ -916,9 +916,16 @@ void BotManager::armStartupTimeout(const QString &botName)
 
 void BotManager::armStartupTimeoutImpl(const QString &botName)
 {
-    QTimer::singleShot(120000, this, [this, botName]() {
+    BotInstance *armed = getBotByNameImpl(botName);
+    if (!armed) return;
+    // Counted across all bots, so a bot removed and added again cannot match an old timer.
+    const quint64 serial = ++m_startupTimeoutSerial;
+    armed->startupTimeoutSerial = serial;
+    QTimer::singleShot(120000, this, [this, botName, serial]() {
         BotInstance *bot = getBotByNameImpl(botName);
-        if (!bot || bot->status != BotStatus::Starting) return;
+        // A bot stopped and started again within the timeout is Starting for its new launch, whose own timer
+        // is the one that counts.
+        if (!bot || bot->startupTimeoutSerial != serial || bot->status != BotStatus::Starting) return;
 
         // A connection tells the two failures apart: with one, the game came up and then hung
         // (usually on its server connection). Left running it holds the Prism instance, which
