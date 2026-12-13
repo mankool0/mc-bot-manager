@@ -41,6 +41,8 @@ public:
     static bool isPrismGUIRunning();
     static qint64 getPrismGUIPid();
     static QString hookSocketPath();
+    // The bot's game directory in its Prism instance; empty with no Prism path or no instance set.
+    static QString gameDir(const BotInstance *bot);
     static bool isHookAvailable();
     static int launchQueuePosition(const QString &botName);
     static void dropLaunchProcess(BotInstance *bot);

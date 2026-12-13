@@ -1218,6 +1218,9 @@ py::list PythonAPI::listAllBots()
             case BotStatus::Error: statusStr = "Error"; break;
         }
         botDict["status"] = statusStr.toStdString();
+        botDict["instance"] = bot->instance.toStdString();
+        const QString gameDir = PrismLauncherManager::gameDir(bot);
+        botDict["game_dir"] = gameDir.isEmpty() ? py::object(py::none()) : py::object(py::str(gameDir.toStdString()));
 
         result.append(botDict);
     }
