@@ -25,8 +25,7 @@ Two components communicate over Protocol Buffers via Unix domain sockets:
 - pybind11, libnbtplusplus, Monaco Editor, and PrismLauncher headers are fetched automatically by CMake
 
 **Client:**
-- Minecraft 1.21.4 or 1.21.11: JDK 21
-- Minecraft 26.1.2, 26.2 or 26.3: JDK 25
+- JDK 25 to build, for every Minecraft version (the 1.21.x jars still target Java 21)
 - Fabric Loader
 - [Meteor Client](https://meteorclient.com/)
 - [Baritone](https://github.com/cabaletta/baritone) (for pathfinding)

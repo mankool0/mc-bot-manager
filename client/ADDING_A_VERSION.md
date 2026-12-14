@@ -14,8 +14,9 @@ correctly against the new version.
 
 ## 2. Prerequisites
 
-- A JDK matching the new version's requirement (see `javaVersion` in existing
-  `mcVersions` entries; 1.21.x uses 21, 26.x uses 25).
+- JDK 25 or newer to run the build: Loom 1.19 requires it whatever version is built.
+  `javaVersion` in the `mcVersions` entry sets the bytecode level (1.21.x uses 21, 26.x uses 25);
+  a version needing a newer Java than the JDK running Gradle gets it as a toolchain.
 - Meteor Client and Baritone SNAPSHOT builds published for the target version:
   - Meteor: https://maven.meteordev.org/snapshots (`meteordevelopment:meteor-client`)
   - Baritone: same maven (`meteordevelopment:baritone`)
