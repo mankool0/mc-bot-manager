@@ -26,14 +26,14 @@ nbt::tag_compound NBTSerializer::chunkToNBT(const ChunkData& chunk, int dataVers
     }
     root.insert("yPos", nbt::tag_int(lowestSectionY));
 
-    root.insert("Status", nbt::tag_string("minecraft:full"));
+    root.insert(dataVersion >= DATA_VERSION_CHUNK_STATUS_KEY ? "status" : "Status", nbt::tag_string("minecraft:full"));
     root.insert("LastUpdate", nbt::tag_long(std::time(nullptr)));
     root.insert("InhabitedTime", nbt::tag_long(0));
 
     // Convert sections
     nbt::tag_list sections(nbt::tag_type::Compound);
     for (auto it = chunk.sections.constBegin(); it != chunk.sections.constEnd(); ++it) {
-        sections.push_back(sectionToNBT(it.value()));
+        sections.push_back(sectionToNBT(it.value(), dataVersion));
     }
     root.insert("sections", std::move(sections));
 
@@ -291,7 +291,7 @@ nbt::tag_compound NBTSerializer::playerToNBT(const PlayerSaveData& data, int dat
     return root;
 }
 
-nbt::tag_compound NBTSerializer::sectionToNBT(const ChunkSection& section) {
+nbt::tag_compound NBTSerializer::sectionToNBT(const ChunkSection& section, int dataVersion) {
     nbt::tag_compound sectionTag;
 
     sectionTag.insert("Y", nbt::tag_byte(section.sectionY));
@@ -299,7 +299,7 @@ nbt::tag_compound NBTSerializer::sectionToNBT(const ChunkSection& section) {
     nbt::tag_compound blockStates;
 
     // Convert palette
-    std::vector<nbt::tag_compound> paletteTags = convertPalette(section.palette);
+    std::vector<nbt::tag_compound> paletteTags = convertPalette(section.palette, dataVersion);
     nbt::tag_list paletteList(nbt::tag_type::Compound);
     for (auto& paletteTag : paletteTags) {
         paletteList.push_back(std::move(paletteTag));
@@ -446,8 +446,9 @@ nbt::tag_compound NBTSerializer::createHeightmaps(const ChunkData& chunk) {
     return maps;
 }
 
-nbt::tag_compound NBTSerializer::blockStateToNBT(const QString& blockState) {
+nbt::tag_compound NBTSerializer::blockStateToNBT(const QString& blockState, int dataVersion) {
     nbt::tag_compound tag;
+    const bool lowerCaseKeys = dataVersion >= DATA_VERSION_BLOCK_STATE_ID_KEYS;
 
     // Parse format: "minecraft:block[property=value,...]"
     int bracketPos = blockState.indexOf('[');
@@ -472,11 +473,11 @@ nbt::tag_compound NBTSerializer::blockStateToNBT(const QString& blockState) {
                     props.insert(parts[0].toStdString(), nbt::tag_string(parts[1].toStdString()));
                 }
             }
-            tag.insert("Properties", std::move(props));
+            tag.insert(lowerCaseKeys ? "properties" : "Properties", std::move(props));
         }
     }
 
-    tag.insert("Name", nbt::tag_string(blockName.toStdString()));
+    tag.insert(lowerCaseKeys ? "id" : "Name", nbt::tag_string(blockName.toStdString()));
 
     return tag;
 }
@@ -494,12 +495,12 @@ void NBTSerializer::setPackedValue(std::vector<int64_t>& data, int index, int va
     data[longIndex] |= (static_cast<uint64_t>(value) & mask) << bitOffset;
 }
 
-std::vector<nbt::tag_compound> NBTSerializer::convertPalette(const QVector<QString>& palette) {
+std::vector<nbt::tag_compound> NBTSerializer::convertPalette(const QVector<QString>& palette, int dataVersion) {
     std::vector<nbt::tag_compound> result;
     result.reserve(palette.size());
 
     for (const QString& blockState : palette) {
-        result.push_back(blockStateToNBT(blockState));
+        result.push_back(blockStateToNBT(blockState, dataVersion));
     }
 
     return result;
@@ -530,13 +531,16 @@ ChunkSection NBTSerializer::nbtToChunkSection(const nbt::tag_compound& section) 
                 const auto& paletteList = static_cast<const nbt::tag_list&>(blockStates.at("palette").get());
                 for (const nbt::value& entry : paletteList) {
                     const auto& entryTag = static_cast<const nbt::tag_compound&>(entry.get());
+                    // Region files written before 26.3 keep the old spelling until the game rewrites them.
+                    const char* idKey = entryTag.has_key("id") ? "id" : "Name";
+                    const char* propertiesKey = entryTag.has_key("properties") ? "properties" : "Properties";
                     QString blockName;
-                    if (entryTag.has_key("Name")) {
+                    if (entryTag.has_key(idKey)) {
                         blockName = QString::fromStdString(
-                            static_cast<const nbt::tag_string&>(entryTag.at("Name").get()).get());
+                            static_cast<const nbt::tag_string&>(entryTag.at(idKey).get()).get());
                     }
-                    if (entryTag.has_key("Properties")) {
-                        const auto& props = static_cast<const nbt::tag_compound&>(entryTag.at("Properties").get());
+                    if (entryTag.has_key(propertiesKey)) {
+                        const auto& props = static_cast<const nbt::tag_compound&>(entryTag.at(propertiesKey).get());
                         QStringList propParts;
                         for (auto it = props.begin(); it != props.end(); ++it) {
                             QString k = QString::fromStdString(it->first);

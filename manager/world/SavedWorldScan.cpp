@@ -350,7 +350,8 @@ void scanSavedSection(const NbtWalker& w, size_t pos, int chunkX, int chunkZ, co
         bool wanted = false;
         if (elemType == NbtWalker::Compound) {
             w.forEachChild(p, [&](uint8_t type, std::string_view name, size_t pp) {
-                if (name == "Name" && type == NbtWalker::String) wanted = q.matchesId(w.str(pp));
+                // "id" from 26.3 on, "Name" before
+                if ((name == "id" || name == "Name") && type == NbtWalker::String) wanted = q.matchesId(w.str(pp));
             });
         }
         match.push_back(wanted);
