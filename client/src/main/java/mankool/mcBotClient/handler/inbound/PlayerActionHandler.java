@@ -15,6 +15,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import mankool.mcBotClient.connection.PipeConnection;
+import mankool.mcBotClient.util.VersionCompat;
 
 public class PlayerActionHandler extends BaseInboundHandler {
     public PlayerActionHandler(Minecraft client, PipeConnection connection) {
@@ -143,7 +144,7 @@ public class PlayerActionHandler extends BaseInboundHandler {
         if (previous.isFirstPerson() != current.isFirstPerson()) {
             client.gameRenderer.checkEntityPostEffect(current.isFirstPerson() ? client.getCameraEntity() : null);
         }
-        client.levelRenderer.needsUpdate();
+        VersionCompat.afterCameraTypeChange(client);
         sendSuccess(messageId, "Perspective set to " + current);
     }
 }

@@ -29,7 +29,7 @@ public class ScreenInteractionHandler extends BaseInboundHandler {
             return;
         }
 
-        Screen screen = client.screen;
+        Screen screen = VersionCompat.currentScreen(client);
         if (screen == null) {
             sendFailure(messageId, "No screen open");
             return;
@@ -59,7 +59,7 @@ public class ScreenInteractionHandler extends BaseInboundHandler {
             return;
         }
 
-        Screen screen = client.screen;
+        Screen screen = VersionCompat.currentScreen(client);
         if (screen == null) {
             sendFailure(messageId, "No screen open");
             return;
@@ -88,7 +88,7 @@ public class ScreenInteractionHandler extends BaseInboundHandler {
             return;
         }
 
-        Screen screen = client.screen;
+        Screen screen = VersionCompat.currentScreen(client);
         if (screen == null) {
             sendFailure(messageId, "No screen open");
             return;
@@ -112,8 +112,9 @@ public class ScreenInteractionHandler extends BaseInboundHandler {
 
     public void handleOpenGameMenu(String messageId) {
         client.execute(() -> {
-            if (client.screen != null) {
-                sendFailure(messageId, "A screen is already open: " + GuiClassNames.simpleOf(client.screen.getClass()));
+            Screen open = VersionCompat.currentScreen(client);
+            if (open != null) {
+                sendFailure(messageId, "A screen is already open: " + GuiClassNames.simpleOf(open.getClass()));
                 return;
             }
             if (client.level == null) {
@@ -134,7 +135,7 @@ public class ScreenInteractionHandler extends BaseInboundHandler {
             return;
         }
 
-        Screen screen = client.screen;
+        Screen screen = VersionCompat.currentScreen(client);
         if (screen == null) {
             sendFailure(messageId, "No screen open");
             return;

@@ -18,7 +18,7 @@ public:
     // Chunk NBT (block data + block entities)
     static nbt::tag_compound chunkToNBT(const ChunkData& chunk, int dataVersion,
                                         const QVector<BlockEntityData>& blockEntities = {});
-    static nbt::tag_compound sectionToNBT(const ChunkSection& section);
+    static nbt::tag_compound sectionToNBT(const ChunkSection& section, int dataVersion);
     static nbt::tag_compound createHeightmaps(const ChunkData& chunk);
 
     static int blockStateBitsPerEntry(int paletteSize);
@@ -28,8 +28,9 @@ public:
     static ChunkData nbtToChunk(const nbt::tag_compound& root);
     static QVector<BlockEntityData> nbtToBlockEntities(const nbt::tag_compound& root, const QString& dimension);
 
-    // Example: "minecraft:chest[facing=north,type=single]" -> {Name: "minecraft:chest", Properties: {facing: "north", type: "single"}}
-    static nbt::tag_compound blockStateToNBT(const QString& blockState);
+    // Example: "minecraft:chest[facing=north,type=single]" -> {Name: "minecraft:chest", Properties: {facing: "north", type: "single"}},
+    // spelled {id, properties} from DATA_VERSION_BLOCK_STATE_ID_KEYS
+    static nbt::tag_compound blockStateToNBT(const QString& blockState, int dataVersion);
 
     // Block entity NBT
     static nbt::tag_compound blockEntityToNBT(const BlockEntityData& be);
@@ -47,13 +48,15 @@ public:
     // Data version thresholds
     static constexpr int DATA_VERSION_1_21_5 = 4325;  // equipment field added for players
     static constexpr int DATA_VERSION_26_1 = 4786;    // 26.1 release; new world layout (dimensions/ subdir, players/data/, split level.dat)
+    static constexpr int DATA_VERSION_BLOCK_STATE_ID_KEYS = 5006; // 26.3 snapshot; block state Name/Properties -> id/properties
+    static constexpr int DATA_VERSION_CHUNK_STATUS_KEY = 5116; // 26.4 snapshot; chunk Status -> status, read as EMPTY if missing
 
 private:
     // Builds {id, count, components} without a Slot field. Used for equipment compound and as base for itemStackToNBT.
     static nbt::tag_compound buildItemNBT(const mankool::mcbot::protocol::ItemStack& item);
 
     static void setPackedValue(std::vector<int64_t>& data, int index, int value, int bitsPerEntry);
-    static std::vector<nbt::tag_compound> convertPalette(const QVector<QString>& palette);
+    static std::vector<nbt::tag_compound> convertPalette(const QVector<QString>& palette, int dataVersion);
 };
 
 #endif // NBTSERIALIZER_H

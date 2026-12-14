@@ -1,6 +1,5 @@
 package mankool.mcBotClient.handler.outbound;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import mankool.mcBotClient.connection.PipeConnection;
 import mankool.mcBotClient.util.VersionCompat;
 import mankool.mcbot.protocol.Input;
@@ -16,6 +15,8 @@ import java.util.UUID;
 public class HotkeyOutbound extends BaseOutbound {
     private static final Logger LOGGER = LoggerFactory.getLogger(HotkeyOutbound.class);
 
+    // GLFW key codes and modifier bits on every version: they are the protocol's, and
+    // VersionCompat.isKeyDown translates them for 26.3+, whose input layer is SDL.
     private static final int MOD_SHIFT = 1;
     private static final int MOD_CONTROL = 2;
     private static final int MOD_ALT = 4;
@@ -23,6 +24,7 @@ public class HotkeyOutbound extends BaseOutbound {
     // Caps and num lock are toggle state rather than a held key, so a watch cannot ask for them.
     private static final int MOD_SUPPORTED = MOD_SHIFT | MOD_CONTROL | MOD_ALT | MOD_SUPER;
 
+    private static final int KEY_UNKNOWN = -1;
     private static final int KEY_LEFT_SHIFT = 340;
     private static final int KEY_LEFT_CONTROL = 341;
     private static final int KEY_LEFT_ALT = 342;
@@ -56,7 +58,7 @@ public class HotkeyOutbound extends BaseOutbound {
     public void handleSetHotkeys(Input.SetHotkeysCommand command) {
         List<Watch> parsed = new ArrayList<>();
         for (Input.HotkeyWatch watch : command.getHotkeysList()) {
-            if (watch.getKeyCode() == InputConstants.UNKNOWN.getValue()) {
+            if (watch.getKeyCode() == KEY_UNKNOWN) {
                 LOGGER.warn("Ignoring hotkey '{}': no key code", watch.getHotkeyId());
                 continue;
             }
@@ -73,8 +75,8 @@ public class HotkeyOutbound extends BaseOutbound {
             return;
         }
 
-        // GLFW keeps the last key state it was told about, so an unfocused window can still read a
-        // key as down - without this every bot on the machine reports the same press.
+        // GLFW and SDL keep the last key state they were told about, so an unfocused window can still
+        // read a key as down - without this every bot on the machine reports the same press.
         if (!client.isWindowActive()) {
             for (Watch watch : current) {
                 watch.wasDown = false;
@@ -83,7 +85,7 @@ public class HotkeyOutbound extends BaseOutbound {
         }
 
         int held = heldModifiers(client);
-        boolean inScreen = client.screen != null;
+        boolean inScreen = VersionCompat.currentScreen(client) != null;
 
         for (Watch watch : current) {
             boolean down = isDown(client, watch.keyCode) && (held & watch.modifiers) == watch.modifiers;

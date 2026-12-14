@@ -69,7 +69,8 @@ public class ScreenOutbound extends BaseOutbound {
 
     @Override
     protected void onClientTick(Minecraft client) {
-        String currentScreenClass = client.screen != null ? client.screen.getClass().getName() : "";
+        net.minecraft.client.gui.screens.Screen mcScreen = VersionCompat.currentScreen(client);
+        String currentScreenClass = mcScreen != null ? mcScreen.getClass().getName() : "";
 
         if (!currentScreenClass.equals(previousScreenClass)) {
             lastScreenDump = null;
@@ -79,11 +80,11 @@ public class ScreenOutbound extends BaseOutbound {
                 sendScreenDump(null);
             } else {
                 currentScreenId = String.valueOf(screenIdCounter.incrementAndGet());
-                sendScreenDump(client.screen);
+                sendScreenDump(mcScreen);
             }
             previousScreenClass = currentScreenClass;
-        } else if (client.screen != null) {
-            Screen.ScreenDump dump = buildScreenDump(client.screen);
+        } else if (mcScreen != null) {
+            Screen.ScreenDump dump = buildScreenDump(mcScreen);
             int hash = dump.hashCode();
             if (hash != lastDumpHash) {
                 lastDumpHash = hash;
@@ -281,7 +282,7 @@ public class ScreenOutbound extends BaseOutbound {
             .setWidth(widget.getWidth())
             .setHeight(widget.getHeight())
             .setActive(widget.active)
-            .setVisible(widget.visible)
+            .setVisible(VersionCompat.widgetVisible(widget))
             .setSelected(selected);
 
         try {

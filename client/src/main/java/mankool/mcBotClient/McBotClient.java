@@ -1,6 +1,7 @@
 package mankool.mcBotClient;
 
 import mankool.mcBotClient.connection.PipeConnection;
+import mankool.mcBotClient.util.VersionCompat;
 import mankool.mcBotClient.handler.MessageHandler;
 import mankool.mcBotClient.integration.IntegrationRegistry;
 import mankool.mcBotClient.plugin.PluginHost;
@@ -86,7 +87,7 @@ public class McBotClient implements ClientModInitializer {
             } else {
                 LOGGER.error("Failed to connect to manager pipe");
                 pipeConnection = null;
-                client.destroy();
+                VersionCompat.quitGame(client);
             }
         } catch (Exception e) {
             LOGGER.error("Error initializing connection", e);

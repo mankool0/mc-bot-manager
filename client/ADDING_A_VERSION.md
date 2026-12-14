@@ -14,11 +14,15 @@ correctly against the new version.
 
 ## 2. Prerequisites
 
-- A JDK matching the new version's requirement (see `javaVersion` in existing
-  `mcVersions` entries; 1.21.x uses 21, 26.1.x uses 25).
+- JDK 25 or newer to run the build: Loom 1.19 requires it whatever version is built.
+  `javaVersion` in the `mcVersions` entry sets the bytecode level (1.21.x uses 21, 26.x uses 25);
+  a version needing a newer Java than the JDK running Gradle gets it as a toolchain.
 - Meteor Client and Baritone SNAPSHOT builds published for the target version:
   - Meteor: https://maven.meteordev.org/snapshots (`meteordevelopment:meteor-client`)
   - Baritone: same maven (`meteordevelopment:baritone`)
+
+  Until they are, a local build of either can stand in (section 4), or build with
+  `-Pintegrations=none`.
 - A Fabric Loader + Fabric API release for the target version: https://fabricmc.net/develop/
 
 ## 3. `gradle.properties`
@@ -31,11 +35,16 @@ without editing the file: `./gradlew build -Pminecraft_version=<v>`.
 Add a row to the `mcVersions` map at the top of `build.gradle`:
 
 ```groovy
-'<mc version>': [loader: '<fabric loader>', fabric: '<fabric api>', meteor: '<meteor snapshot>', baritone: '<baritone snapshot>', compat: 'src/compat/api_<x>/java', compatResources: 'src/compat/api_<x>/resources', meteorCompat: 'src/integration/meteor/compat/api_<x>/java', javaVersion: <jdk>],
+'<mc version>': [loader: '<fabric loader>', fabric: '<fabric api>', meteor: '<meteor snapshot>', baritone: '<baritone snapshot>', compat: 'src/compat/api_<x>/java', compatResources: 'src/compat/api_<x>/resources', meteorCompat: 'src/integration/meteor/compat/api_<x>/java', window: 'src/compat/window_<glfw|sdl>/java', javaVersion: <jdk>],
 ```
 
 `meteorCompat` points at the version-split `MeteorVersionCompat.java` used only by the optional
-Meteor integration (see section 6).
+Meteor integration (see section 6). `window` is the windowing backend the game uses: GLFW up to
+26.2, SDL from 26.3. It holds `NativeWindow` and the two window mixins (`WindowMixin`,
+`WindowSystemInitMixin`), which hook into the game's window creation and so differ per backend.
+
+If Meteor or Baritone has not published the version yet, build with `-Pintegrations=none` (or
+name the one that has) until it does.
 
 Version strings: loader and fabric from https://fabricmc.net/develop/, meteor and
 baritone from the Meteor snapshots maven (browse for the newest `<version>-SNAPSHOT`).
@@ -67,12 +76,15 @@ Only if the new version cannot share an existing dir:
    and port `MeteorVersionCompat.java` (the three `PacketListSetting` helpers). This is a
    separate parity family (section 7), so its signatures must also match across all versions.
    Only needed if you build with Meteor enabled (the default).
+5. If the game changed its windowing library or how it creates the window, add a
+   `src/compat/window_<x>/` backend the same way, porting `NativeWindow.java` and both window
+   mixins. `NativeWindow` is a parity family of its own.
 
 ## 7. Parity check
 
 `./gradlew checkCompatParity` (also runs automatically before every `compileJava`)
 verifies that all `VersionCompat.java` files declare identical `public static`
-signatures. On drift it fails listing, per dir, which signatures are missing. A
+signatures, and likewise every `MeteorVersionCompat.java` and every `NativeWindow.java`. On drift it fails listing, per dir, which signatures are missing. A
 signature missing from every dir except one means that one dir added or renamed a
 method. Note the comparison includes parameter names - keep them identical too.
 
@@ -88,7 +100,8 @@ add an override when the file must actually differ for that version.
 Verify every mixin listed in `src/main/resources/mc-bot-client.mixins.json` still
 applies on the new version (injection targets can be renamed or removed between
 versions). Mixin failures surface at client launch as apply errors in the log. The
-core mixin classes live in `src/main/java/mankool/mcBotClient/mixin/`. The optional
+core mixin classes live in `src/main/java/mankool/mcBotClient/mixin/`, except the two window
+mixins, which live in the window backend dir (section 4). The optional
 Baritone integration adds one more, `BaritoneSettingMixin`, in its own config
 `src/integration/baritone/resources/mc-bot-client.baritone.mixins.json` (only present when
 built with Baritone). Verify it too when Baritone is enabled.
@@ -144,9 +157,11 @@ for API reference while porting `VersionCompat` and mixins.
 
 If the new version changed the world save format, the manager needs a new threshold in
 `manager/world/NBTSerializer.h` (see `DATA_VERSION_1_21_5 = 4325`,
-`DATA_VERSION_26_1 = 4786`) plus corresponding handling in the world-saving code
+`DATA_VERSION_26_1 = 4786`, `DATA_VERSION_BLOCK_STATE_ID_KEYS = 5006`) plus corresponding handling in the world-saving code
 (`WorldExporter`, `ChunkSavingWorker`, `WorldAutoSaver`). Find the new data version at
-https://minecraft.wiki/w/Data_version.
+https://minecraft.wiki/w/Data_version. The data fixers registered in the new version's
+`net/minecraft/util/datafix/DataFixers.java` (reference sources, section 10) list every format
+change by data version; the chunk, block state and player ones are what the manager writes.
 
 ## 12. Version lockstep with the manager
 
@@ -163,7 +178,12 @@ release shipping the new support bumps both together.
 ```
 
 CI's release matrix (`.github/workflows/release.yml`) builds every version in
-`mcVersions`; keep its `mc_version` matrix in sync with the map.
+`mcVersions`; keep its `mc_version` matrix in sync with the map, and with
+`CLIENT_MOD_MC_VERSIONS` in `manager/CMakeLists.txt`, the versions the manager bundles. CI hands
+its jars to the manager build, which fails if one of those versions has no jar. A version whose
+Meteor or Baritone is not published yet stays out of both until it is;
+`-DCLIENT_MOD_EXTRA_MC_VERSIONS=<version>` adds a version to one manager build without editing
+that list.
 
 ## 14. In-game test checklist
 

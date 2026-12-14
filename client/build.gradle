@@ -4,11 +4,15 @@ plugins {
     id 'com.google.protobuf' version "${protobuf_plugin_version}"
 }
 
-// Multiple versions may share the same compat dir if their APIs are identical.
+// Multiple versions may share the same compat dir if their APIs are identical. `window` is the
+// windowing backend the game uses (GLFW up to 26.2, SDL from 26.3), a compat axis of its own.
 def mcVersions = [
-    '1.21.4':  [loader: '0.18.6', fabric: '0.119.4+1.21.4',  meteor: '1.21.4-SNAPSHOT',  baritone: '1.21.4-SNAPSHOT',  compat: 'src/compat/api_1_21_4/java',  compatResources: 'src/compat/api_1_21_4/resources',  meteorCompat: 'src/integration/meteor/compat/api_1_21_4/java',  javaVersion: 21],
-    '1.21.11': [loader: '0.18.6', fabric: '0.141.3+1.21.11', meteor: '1.21.11-SNAPSHOT', baritone: '1.21.11-SNAPSHOT', compat: 'src/compat/api_1_21_11/java', compatResources: 'src/compat/api_1_21_11/resources', meteorCompat: 'src/integration/meteor/compat/api_1_21_11/java', javaVersion: 21],
-    '26.1.2':  [loader: '0.19.2', fabric: '0.153.0+26.1.2',  meteor: '26.1.2-SNAPSHOT',  baritone: '26.1-SNAPSHOT',    compat: 'src/compat/api_26_1/java',    compatResources: 'src/compat/api_26_1/resources',    meteorCompat: 'src/integration/meteor/compat/api_26_1/java',    javaVersion: 25],
+    '1.21.4': [loader: '0.18.6', fabric: '0.119.4+1.21.4', meteor: '1.21.4-SNAPSHOT', baritone: '1.21.4-SNAPSHOT', compat: 'src/compat/api_1_21_4/java', compatResources: 'src/compat/api_1_21_4/resources', meteorCompat: 'src/integration/meteor/compat/api_1_21_4/java', window: 'src/compat/window_glfw/java', javaVersion: 21],
+    '1.21.11': [loader: '0.18.6', fabric: '0.141.3+1.21.11', meteor: '1.21.11-SNAPSHOT', baritone: '1.21.11-SNAPSHOT', compat: 'src/compat/api_1_21_11/java', compatResources: 'src/compat/api_1_21_11/resources', meteorCompat: 'src/integration/meteor/compat/api_1_21_11/java', window: 'src/compat/window_glfw/java', javaVersion: 21],
+    '26.1.2': [loader: '0.19.2', fabric: '0.153.0+26.1.2', meteor: '26.1.2-SNAPSHOT', baritone: '26.1-SNAPSHOT', compat: 'src/compat/api_26_1/java', compatResources: 'src/compat/api_26_1/resources', meteorCompat: 'src/integration/meteor/compat/api_26_1/java', window: 'src/compat/window_glfw/java', javaVersion: 25],
+    '26.2': [loader: '0.19.3', fabric: '0.161.2+26.2', meteor: '26.2-SNAPSHOT', baritone: '26.2-SNAPSHOT', compat: 'src/compat/api_26_2/java', compatResources: 'src/compat/api_26_2/resources', meteorCompat: 'src/integration/meteor/compat/api_26_1/java', window: 'src/compat/window_glfw/java', javaVersion: 25],
+    '26.3': [loader: '0.19.5', fabric: '0.169.4+26.3', meteor: '26.3-SNAPSHOT', baritone: '26.3-SNAPSHOT', compat: 'src/compat/api_26_3/java', compatResources: 'src/compat/api_26_3/resources', meteorCompat: 'src/integration/meteor/compat/api_26_1/java', window: 'src/compat/window_sdl/java', javaVersion: 25],
+    '26.4': [loader: '0.20.1', fabric: '0.169.4+26.4', meteor: '26.4-SNAPSHOT', baritone: '26.4-SNAPSHOT', compat: 'src/compat/api_26_4/java', compatResources: 'src/compat/api_26_4/resources', meteorCompat: 'src/integration/meteor/compat/api_26_1/java', window: 'src/compat/window_sdl/java', javaVersion: 25],
 ]
 
 def mcVer = project.findProperty('minecraft_version') ?: project.minecraft_version
@@ -92,7 +96,7 @@ sourceSets {
             srcDir '../proto'
         }
         java {
-            srcDirs += [mcDeps.compat]
+            srcDirs += [mcDeps.compat, mcDeps.window]
         }
         resources {
             // Compat resources must come FIRST: DuplicatesStrategy.EXCLUDE keeps the
@@ -147,6 +151,7 @@ tasks.withType(Jar).configureEach {
 // version switch, discovered too late. One "family" per version-split compat class.
 def compatFamilies = [
     [name: 'VersionCompat', dirs: mcVersions.values()*.compat.unique(), rel: 'mankool/mcBotClient/util/VersionCompat.java'],
+    [name: 'NativeWindow', dirs: mcVersions.values()*.window.unique(), rel: 'mankool/mcBotClient/util/NativeWindow.java'],
 ]
 enabledSpecs.findAll { it.compatClass }.each { spec ->
     compatFamilies += [[

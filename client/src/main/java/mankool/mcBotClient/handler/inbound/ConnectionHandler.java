@@ -98,12 +98,12 @@ public class ConnectionHandler extends BaseInboundHandler {
         LOGGER.error("Handshake rejected by manager: {} (manager version {}, mod version {})",
             reason, reject.getManagerVersion(), reject.getModVersion());
 
-        client.destroy();
+        VersionCompat.quitGame(client);
     }
 
     public void handleShutdown(String messageId, Commands.ShutdownCommand command) {
         LOGGER.info("Shutdown requested: {}", command.getReason());
         sendSuccess(messageId, "Shutting down");
-        client.destroy();
+        VersionCompat.quitGame(client);
     }
 }

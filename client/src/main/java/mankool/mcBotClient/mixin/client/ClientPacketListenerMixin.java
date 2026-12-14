@@ -30,7 +30,7 @@ public class ClientPacketListenerMixin {
     private void onChunkData(ClientboundLevelChunkWithLightPacket packet, CallbackInfo ci) {
         WorldOutbound handler = WorldOutbound.getInstance();
         if (handler != null) {
-            handler.onChunkLoaded(packet.getX(), packet.getZ(), packet.getLightData());
+            handler.onChunkLoaded(VersionCompat.lightData(packet));
         }
     }
 
@@ -111,7 +111,7 @@ public class ClientPacketListenerMixin {
     private void onLightUpdatePacket(ClientboundLightUpdatePacket packet, CallbackInfo ci) {
         WorldOutbound handler = WorldOutbound.getInstance();
         if (handler != null) {
-            handler.onLightUpdate(packet.getX(), packet.getZ(), packet.getLightData());
+            handler.onLightUpdate(VersionCompat.lightData(packet));
         }
     }
 

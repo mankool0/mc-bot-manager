@@ -711,7 +711,7 @@ Get the game window's placement.
 
 | Attribute | Type | Description |
 |---|---|---|
-| `platform` | `str` | GLFW platform: `"x11"`, `"wayland"`, `"win32"`, `"cocoa"` |
+| `platform` | `str` | Window system: `"x11"`, `"wayland"`, `"win32"`, `"cocoa"` |
 | `can_move` | `bool` | Whether the window can be positioned. `False` on native Wayland |
 | `monitor` | `str` | Name of the monitor the window is on |
 | `x`, `y` | `int` | Frame position relative to that monitor's work area |

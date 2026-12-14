@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.particles.ParticleType;
-import net.minecraft.data.registries.VanillaRegistries;
 import net.minecraft.resources.ResourceKey;
 import mankool.mcBotClient.util.VersionCompat;
 import net.minecraft.sounds.SoundEvent;
@@ -366,7 +365,7 @@ public class MeteorModuleHandler extends BaseInboundHandler {
                     }
                 }
                 case EnchantmentListSetting ignored -> {
-                    VanillaRegistries.createLookup().lookup(Registries.ENCHANTMENT).ifPresent(enchantmentRegistry ->
+                    VersionCompat.vanillaRegistries().lookup(Registries.ENCHANTMENT).ifPresent(enchantmentRegistry ->
                             enchantmentRegistry.listElements().forEach(holder ->
                                     builder.addPossibleValues(VersionCompat.keyId(holder.key()))));
                 }
@@ -787,7 +786,7 @@ public class MeteorModuleHandler extends BaseInboundHandler {
                 case KeybindSetting keybindSetting -> {
                     Keybind kb = keybindSetting.get();
                     builder.setKeybindValue(mankool.mcbot.protocol.Meteor.Keybind.newBuilder()
-                            .setKeyName(InputConstants.Type.KEYSYM.getOrCreate(kb.getValue()).getName())
+                            .setKeyName(VersionCompat.keyboardKeyName(kb.getValue()))
                             .build());
                 }
                 case BlockListSetting blockListSetting -> {
