@@ -72,7 +72,7 @@ public class InventoryHandler extends BaseInboundHandler {
 
         try {
             boolean dropAll = command.getDropAll();
-            boolean dropped = player.drop(dropAll);
+            boolean dropped = VersionCompat.dropSelected(client, player, dropAll);
 
             if (dropped) {
                 sendSuccess(messageId, "Dropped item" + (dropAll ? " stack" : ""));
@@ -160,7 +160,7 @@ public class InventoryHandler extends BaseInboundHandler {
             if (closedContainer) {
                 closeContainer(player);
             }
-            client.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(player));
+            VersionCompat.setScreen(client, new net.minecraft.client.gui.screens.inventory.InventoryScreen(player));
             sendSuccess(messageId, closedContainer ? "Closed container and opened inventory" : "Opened inventory");
         } catch (Exception e) {
             sendFailure(messageId, "Failed to open inventory: " + e.getMessage());

@@ -3,6 +3,7 @@ package mankool.mcBotClient.handler.outbound;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import mankool.mcBotClient.connection.PipeConnection;
+import mankool.mcBotClient.util.LightData;
 import mankool.mcBotClient.util.VersionCompat;
 import net.minecraft.SharedConstants;
 import mankool.mcbot.protocol.Common;
@@ -30,7 +31,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.chunk.DataLayer;
 import net.minecraft.core.SectionPos;
-import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
 import com.google.protobuf.ByteString;
 
 import org.slf4j.Logger;
@@ -226,9 +226,11 @@ public class WorldOutbound extends BaseOutbound {
         }
     }
 
-    public void onChunkLoaded(int chunkX, int chunkZ, ClientboundLightUpdatePacketData lightData) {
+    public void onChunkLoaded(LightData lightData) {
         ClientLevel level = client.level;
         if (level == null) return;
+        int chunkX = lightData.chunkX();
+        int chunkZ = lightData.chunkZ();
 
         ChunkPos pos = new ChunkPos(chunkX, chunkZ);
 
@@ -349,7 +351,7 @@ public class WorldOutbound extends BaseOutbound {
         }
     }
 
-    private void sendChunkData(LevelChunk chunk, ClientboundLightUpdatePacketData lightData) {
+    private void sendChunkData(LevelChunk chunk, LightData lightData) {
         if (client.level == null) return;
 
         // Parse light data from the packet directly (light engine may not have applied it yet)
@@ -357,15 +359,15 @@ public class WorldOutbound extends BaseOutbound {
         java.util.Map<Integer, byte[]> blockLightMap = new java.util.HashMap<>();
         java.util.Map<Integer, byte[]> skyLightMap = new java.util.HashMap<>();
 
-        java.util.BitSet blockYMask = lightData.getBlockYMask();
-        java.util.List<byte[]> blockUpdates = lightData.getBlockUpdates();
+        java.util.BitSet blockYMask = lightData.blockYMask();
+        java.util.List<byte[]> blockUpdates = lightData.blockUpdates();
         int blockIdx = 0;
         for (int i = blockYMask.nextSetBit(0); i >= 0; i = blockYMask.nextSetBit(i + 1)) {
             blockLightMap.put(minLightSection + i, blockUpdates.get(blockIdx++));
         }
 
-        java.util.BitSet skyYMask = lightData.getSkyYMask();
-        java.util.List<byte[]> skyUpdates = lightData.getSkyUpdates();
+        java.util.BitSet skyYMask = lightData.skyYMask();
+        java.util.List<byte[]> skyUpdates = lightData.skyUpdates();
         int skyIdx = 0;
         for (int i = skyYMask.nextSetBit(0); i >= 0; i = skyYMask.nextSetBit(i + 1)) {
             skyLightMap.put(minLightSection + i, skyUpdates.get(skyIdx++));
@@ -521,8 +523,10 @@ public class WorldOutbound extends BaseOutbound {
      * Sends incremental light update for a chunk to the manager.
      * Called after handleLightUpdatePacket has already applied the update to the light engine.
      */
-    public void onLightUpdate(int chunkX, int chunkZ, ClientboundLightUpdatePacketData lightData) {
+    public void onLightUpdate(LightData lightData) {
         if (client.level == null) return;
+        int chunkX = lightData.chunkX();
+        int chunkZ = lightData.chunkZ();
 
         LevelLightEngine lightEngine = client.level.getChunkSource().getLightEngine();
         int minLightSection = lightEngine.getMinLightSection();
@@ -533,8 +537,8 @@ public class WorldOutbound extends BaseOutbound {
             .setDimension(VersionCompat.keyId(client.level.dimension()));
 
         // Sky light: non-empty sections
-        java.util.BitSet skyYMask = lightData.getSkyYMask();
-        java.util.List<byte[]> skyUpdates = lightData.getSkyUpdates();
+        java.util.BitSet skyYMask = lightData.skyYMask();
+        java.util.List<byte[]> skyUpdates = lightData.skyUpdates();
         int skyIdx = 0;
         for (int i = skyYMask.nextSetBit(0); i >= 0; i = skyYMask.nextSetBit(i + 1)) {
             builder.addSkySections(World.LightSection.newBuilder()
@@ -543,15 +547,15 @@ public class WorldOutbound extends BaseOutbound {
         }
 
         // Sky light: cleared sections
-        java.util.BitSet emptySkyYMask = lightData.getEmptySkyYMask();
+        java.util.BitSet emptySkyYMask = lightData.emptySkyYMask();
         for (int i = emptySkyYMask.nextSetBit(0); i >= 0; i = emptySkyYMask.nextSetBit(i + 1)) {
             builder.addSkySections(World.LightSection.newBuilder()
                 .setSectionY(minLightSection + i));  // empty data = clear
         }
 
         // Block light: non-empty sections
-        java.util.BitSet blockYMask = lightData.getBlockYMask();
-        java.util.List<byte[]> blockUpdates = lightData.getBlockUpdates();
+        java.util.BitSet blockYMask = lightData.blockYMask();
+        java.util.List<byte[]> blockUpdates = lightData.blockUpdates();
         int blockIdx = 0;
         for (int i = blockYMask.nextSetBit(0); i >= 0; i = blockYMask.nextSetBit(i + 1)) {
             builder.addBlockSections(World.LightSection.newBuilder()
@@ -560,7 +564,7 @@ public class WorldOutbound extends BaseOutbound {
         }
 
         // Block light: cleared sections
-        java.util.BitSet emptyBlockYMask = lightData.getEmptyBlockYMask();
+        java.util.BitSet emptyBlockYMask = lightData.emptyBlockYMask();
         for (int i = emptyBlockYMask.nextSetBit(0); i >= 0; i = emptyBlockYMask.nextSetBit(i + 1)) {
             builder.addBlockSections(World.LightSection.newBuilder()
                 .setSectionY(minLightSection + i));  // empty data = clear

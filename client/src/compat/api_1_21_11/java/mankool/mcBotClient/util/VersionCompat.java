@@ -1,5 +1,12 @@
 package mankool.mcBotClient.util;
 
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacketData;
+import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
+import net.minecraft.data.registries.VanillaRegistries;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.Entity;
@@ -172,5 +179,53 @@ public class VersionCompat {
         TagValueOutput out = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, entity.level().registryAccess());
         entity.saveWithoutId(out);
         return out.buildResult();
+    }
+
+    public static Screen currentScreen(Minecraft client) {
+        return client.screen;
+    }
+
+    public static void setScreen(Minecraft client, Screen screen) {
+        client.setScreen(screen);
+    }
+
+    public static boolean widgetVisible(AbstractWidget widget) {
+        return widget.visible;
+    }
+
+    public static void quitGame(Minecraft client) {
+        client.destroy();
+    }
+
+    /** The rest of what the toggle-perspective key does once the camera type has changed. */
+    public static void afterCameraTypeChange(Minecraft client) {
+        client.levelRenderer.needsUpdate();
+    }
+
+    public static LightData lightData(ClientboundLevelChunkWithLightPacket packet) {
+        return lightData(packet.getX(), packet.getZ(), packet.getLightData());
+    }
+
+    public static LightData lightData(ClientboundLightUpdatePacket packet) {
+        return lightData(packet.getX(), packet.getZ(), packet.getLightData());
+    }
+
+    private static LightData lightData(int chunkX, int chunkZ, ClientboundLightUpdatePacketData data) {
+        return new LightData(chunkX, chunkZ, data.getSkyYMask(), data.getBlockYMask(), data.getEmptySkyYMask(),
+            data.getEmptyBlockYMask(), data.getSkyUpdates(), data.getBlockUpdates());
+    }
+
+    /** Drops the selected stack (or one item of it); false if the slot was empty. */
+    public static boolean dropSelected(Minecraft client, LocalPlayer player, boolean all) {
+        return player.drop(all);
+    }
+
+    /** The key name ("key.keyboard.r") for a keyboard key value as the game stores it. */
+    public static String keyboardKeyName(int value) {
+        return InputConstants.Type.KEYSYM.getOrCreate(value).getName();
+    }
+
+    public static HolderLookup.Provider vanillaRegistries() {
+        return VanillaRegistries.createLookup();
     }
 }

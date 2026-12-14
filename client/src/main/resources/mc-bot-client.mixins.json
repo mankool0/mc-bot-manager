@@ -14,7 +14,7 @@
     "AbstractSignEditScreenAccessor",
     "ClientCommonDisconnectMixin",
     "LoginDisconnectMixin",
-    "GlfwInitMixin",
+    "WindowSystemInitMixin",
     "WindowMixin",
     "MinecraftTitleMixin",
     "ProjectileOwnerMixin",

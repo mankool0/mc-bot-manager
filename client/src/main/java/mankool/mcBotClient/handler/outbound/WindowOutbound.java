@@ -2,14 +2,13 @@ package mankool.mcBotClient.handler.outbound;
 
 import mankool.mcBotClient.connection.PipeConnection;
 import mankool.mcBotClient.util.BotWindow;
+import mankool.mcBotClient.util.NativeWindow;
 import mankool.mcBotClient.util.VersionCompat;
+import mankool.mcBotClient.util.WindowGeometry;
+import mankool.mcBotClient.util.WindowGeometry.Monitor;
 import mankool.mcbot.protocol.Protocol;
 import mankool.mcbot.protocol.WindowProto;
 import net.minecraft.client.Minecraft;
-import org.lwjgl.PointerBuffer;
-import org.lwjgl.glfw.GLFW;
-import org.lwjgl.glfw.GLFWNativeWin32;
-import org.lwjgl.glfw.GLFWVidMode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -21,16 +20,16 @@ import java.util.UUID;
  * Reports and changes the game window's placement on behalf of the manager.
  *
  * <p>Rectangles on the wire are the window's outer frame relative to a monitor's work area (see
- * {@code window.proto}); GLFW reports the client area in screen coordinates, so this converts with
- * {@code glfwGetWindowFrameSize}. {@code glfwSetWindowPos} places the <em>content</em> area on
- * every platform - GLFW gives its X11 windows {@code StaticGravity}, so the window manager moves a
- * mapped window's content, not its frame, to the requested point - so the frame's top-left inset is
- * added to the target. Everything here runs on the render thread, which owns GLFW: inbound commands
- * are dispatched from the client tick and reports are scheduled onto it.
+ * {@code window.proto}); GLFW and SDL report the content area in screen coordinates, so this adds
+ * the frame insets. Both also position the <em>content</em> area on every platform (GLFW gives its
+ * X11 windows {@code StaticGravity}, so the window manager moves a mapped window's content, not its
+ * frame), so the frame's top-left inset is added to the target. Everything here runs on the render
+ * thread, which owns the window: inbound commands are dispatched from the client tick and reports
+ * are scheduled onto it.
  *
  * <p>A report that follows a change is delayed a few ticks. On X11 a move is a ConfigureRequest
  * the window manager handles on its own schedule (and it owns {@code _NET_FRAME_EXTENTS} too), so
- * geometry read right after {@code glfwSetWindowPos} is still the old rect. Win32 applies moves
+ * geometry read right after a move is still the old rect. Win32 applies moves
  * synchronously and Wayland refuses them, but the delay is unconditional, and it also covers
  * (un)minimize and the post-handshake report. It is a fixed wait, not a confirmation: a slow window
  * manager can still be reported mid-move. A bare {@code GetWindowStateCommand} replies immediately.
@@ -66,10 +65,10 @@ public class WindowOutbound extends BaseOutbound {
     protected void onClientTick(Minecraft client) {
         if (showFallbackCountdown >= 0 && showFallbackCountdown-- == 0) {
             long handle = handle();
-            if (handle != 0L && !BotWindow.isVisible(handle)) {
+            if (handle != 0L && !NativeWindow.isVisible(handle)) {
                 LOGGER.warn("No window placement from the manager within {}s, showing the window where it is",
                     SHOW_FALLBACK_TICKS / 20);
-                BotWindow.setVisible(handle, true);
+                NativeWindow.setVisible(handle, true);
             }
         }
 
@@ -80,7 +79,7 @@ public class WindowOutbound extends BaseOutbound {
             pendingGeometry = null;
             long handle = handle();
             if (handle != 0L) {
-                applyGeometry(handle, cmd, canMove());
+                applyGeometry(handle, cmd, NativeWindow.canMove());
             }
             reportCountdown = REPORT_DELAY_TICKS;
             return;
@@ -104,7 +103,7 @@ public class WindowOutbound extends BaseOutbound {
     /** Starts the clock on showing a window the manager never places. Called once connected. */
     public void armShowFallback() {
         long handle = handle();
-        if (handle != 0L && !BotWindow.isVisible(handle)) {
+        if (handle != 0L && !NativeWindow.isVisible(handle)) {
             showFallbackCountdown = SHOW_FALLBACK_TICKS;
         }
     }
@@ -121,20 +120,19 @@ public class WindowOutbound extends BaseOutbound {
             sendState(messageId);
             return;
         }
-        boolean canMove = canMove();
-        boolean fullscreen = GLFW.glfwGetWindowMonitor(handle) != 0L;
+        boolean canMove = NativeWindow.canMove();
+        boolean fullscreen = NativeWindow.isFullscreen(handle);
 
         if (cmd.hasVisible()) {
             // The manager has decided; the fallback must not overrule a deliberate hide later on.
             showFallbackCountdown = -1;
-            if (!cmd.getVisible() && BotWindow.isVisible(handle)) {
-                BotWindow.setVisible(handle, false);
+            if (!cmd.getVisible() && NativeWindow.isVisible(handle)) {
+                NativeWindow.setVisible(handle, false);
             }
         }
 
-        if (cmd.hasMinimized() && !cmd.getMinimized()
-                && GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_ICONIFIED) == GLFW.GLFW_TRUE) {
-            GLFW.glfwRestoreWindow(handle);
+        if (cmd.hasMinimized() && !cmd.getMinimized() && NativeWindow.isMinimized(handle)) {
+            NativeWindow.setMinimized(handle, false);
         }
 
         boolean wantsGeometry = cmd.hasX() || cmd.hasY() || cmd.hasWidth() || cmd.hasHeight() || !cmd.getMonitor().isEmpty();
@@ -144,23 +142,23 @@ public class WindowOutbound extends BaseOutbound {
             applyGeometry(handle, cmd, canMove);
         }
 
-        if (cmd.hasVisible() && cmd.getVisible() && !BotWindow.isVisible(handle)) {
-            BotWindow.setVisible(handle, true);
+        if (cmd.hasVisible() && cmd.getVisible() && !NativeWindow.isVisible(handle)) {
+            NativeWindow.setVisible(handle, true);
             if (wantsGeometry && !fullscreen) {
                 pendingGeometry = cmd;
             }
         }
 
         if (cmd.hasMinimized() && cmd.getMinimized()) {
-            GLFW.glfwIconifyWindow(handle);
+            NativeWindow.setMinimized(handle, true);
         }
         scheduleReport(messageId);
     }
 
     /** Applies the placement. Frame extents read as zero while the window is unmapped on X11. */
     private void applyGeometry(long handle, WindowProto.SetWindowCommand cmd, boolean canMove) {
-        List<Monitor> monitors = monitors();
-        Frame current = currentFrame(handle, canMove);
+        List<Monitor> monitors = NativeWindow.monitors();
+        Frame current = currentFrame(handle);
         Monitor target = null;
         if (!cmd.getMonitor().isEmpty()) {
             target = findMonitor(monitors, cmd.getMonitor());
@@ -172,35 +170,34 @@ public class WindowOutbound extends BaseOutbound {
             target = monitorOf(monitors, current);
         }
 
-        int[] left = new int[1], top = new int[1], right = new int[1], bottom = new int[1];
-        GLFW.glfwGetWindowFrameSize(handle, left, top, right, bottom);
+        WindowGeometry.Insets insets = NativeWindow.frameInsets(handle);
 
         // Frame rect relative to the target work area. Unset position keeps the window's offset
         // within its current monitor's work area, so a bare monitor change carries it across.
         Monitor currentMonitor = monitorOf(monitors, current);
-        int relX = cmd.hasX() ? cmd.getX() : current.x - (currentMonitor != null ? currentMonitor.workX : 0);
-        int relY = cmd.hasY() ? cmd.getY() : current.y - (currentMonitor != null ? currentMonitor.workY : 0);
+        int relX = cmd.hasX() ? cmd.getX() : current.x - (currentMonitor != null ? currentMonitor.workX() : 0);
+        int relY = cmd.hasY() ? cmd.getY() : current.y - (currentMonitor != null ? currentMonitor.workY() : 0);
         int frameW = cmd.hasWidth() ? cmd.getWidth() : current.width;
         int frameH = cmd.hasHeight() ? cmd.getHeight() : current.height;
 
         if (cmd.hasWidth() || cmd.hasHeight()) {
-            int clientW = Math.max(1, frameW - left[0] - right[0]);
-            int clientH = Math.max(1, frameH - top[0] - bottom[0]);
-            GLFW.glfwSetWindowSize(handle, clientW, clientH);
+            int clientW = Math.max(1, frameW - insets.left() - insets.right());
+            int clientH = Math.max(1, frameH - insets.top() - insets.bottom());
+            NativeWindow.setContentSize(handle, clientW, clientH);
         }
         boolean moves = cmd.hasX() || cmd.hasY() || !cmd.getMonitor().isEmpty();
         if (moves) {
             if (!canMove) {
-                LOGGER.warn("Window positioning is not available on this platform ({})", platformName());
+                LOGGER.warn("Window positioning is not available on this platform ({})", NativeWindow.platformName());
                 return;
             }
-            // glfwSetWindowPos takes a content-area corner, so the target frame corner moves in
-            // by the frame's top-left inset. While unmapped on X11 the inset reads as zero and the
-            // window manager frames the window at the requested point; the redo after the show
-            // then applies the real inset.
-            int absX = (target != null ? target.workX : 0) + relX + left[0];
-            int absY = (target != null ? target.workY : 0) + relY + top[0];
-            GLFW.glfwSetWindowPos(handle, absX, absY);
+            // The position is a content-area corner, so the target frame corner moves in by the
+            // frame's top-left inset. While unmapped on X11 the inset reads as zero and the window
+            // manager frames the window at the requested point; the redo after the show then
+            // applies the real inset.
+            int absX = (target != null ? target.workX() : 0) + relX + insets.left();
+            int absY = (target != null ? target.workY() : 0) + relY + insets.top();
+            NativeWindow.setContentPosition(handle, absX, absY);
         }
     }
 
@@ -208,30 +205,30 @@ public class WindowOutbound extends BaseOutbound {
     public void sendState(String requestId) {
         WindowProto.WindowStateResponse.Builder state = WindowProto.WindowStateResponse.newBuilder()
             .setRequestId(requestId)
-            .setPlatform(platformName())
-            .setCanMove(canMove());
+            .setPlatform(NativeWindow.platformName())
+            .setCanMove(NativeWindow.canMove());
 
         long handle = handle();
-        List<Monitor> monitors = monitors();
+        List<Monitor> monitors = NativeWindow.monitors();
         for (Monitor m : monitors) {
             state.addMonitors(WindowProto.MonitorInfo.newBuilder()
-                .setName(m.name)
-                .setPrimary(m.primary)
-                .setX(m.x).setY(m.y).setWidth(m.width).setHeight(m.height)
-                .setWorkX(m.workX).setWorkY(m.workY).setWorkWidth(m.workWidth).setWorkHeight(m.workHeight));
+                .setName(m.name())
+                .setPrimary(m.primary())
+                .setX(m.x()).setY(m.y()).setWidth(m.width()).setHeight(m.height())
+                .setWorkX(m.workX()).setWorkY(m.workY()).setWorkWidth(m.workWidth()).setWorkHeight(m.workHeight()));
         }
 
         if (handle != 0L) {
-            Frame frame = currentFrame(handle, canMove());
+            Frame frame = currentFrame(handle);
             Monitor on = monitorOf(monitors, frame);
-            state.setMonitor(on != null ? on.name : "")
-                .setX(frame.x - (on != null ? on.workX : 0))
-                .setY(frame.y - (on != null ? on.workY : 0))
+            state.setMonitor(on != null ? on.name() : "")
+                .setX(frame.x - (on != null ? on.workX() : 0))
+                .setY(frame.y - (on != null ? on.workY() : 0))
                 .setWidth(frame.width)
                 .setHeight(frame.height)
-                .setMinimized(GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_ICONIFIED) == GLFW.GLFW_TRUE)
-                .setFocused(GLFW.glfwGetWindowAttrib(handle, GLFW.GLFW_FOCUSED) == GLFW.GLFW_TRUE)
-                .setVisible(BotWindow.isVisible(handle));
+                .setMinimized(NativeWindow.isMinimized(handle))
+                .setFocused(NativeWindow.isFocused(handle))
+                .setVisible(NativeWindow.isVisible(handle));
         }
 
         Protocol.ClientToManagerMessage msg = Protocol.ClientToManagerMessage.newBuilder()
@@ -247,66 +244,11 @@ public class WindowOutbound extends BaseOutbound {
         return window != null ? VersionCompat.windowHandle(window) : 0L;
     }
 
-    private static boolean canMove() {
-        return GLFW.glfwGetPlatform() != GLFW.GLFW_PLATFORM_WAYLAND;
-    }
-
-    private static String platformName() {
-        return switch (GLFW.glfwGetPlatform()) {
-            case GLFW.GLFW_PLATFORM_WIN32 -> "win32";
-            case GLFW.GLFW_PLATFORM_COCOA -> "cocoa";
-            case GLFW.GLFW_PLATFORM_WAYLAND -> "wayland";
-            case GLFW.GLFW_PLATFORM_X11 -> "x11";
-            default -> "null";
-        };
-    }
-
-    private record Monitor(String name, boolean primary, int x, int y, int width, int height,
-                           int workX, int workY, int workWidth, int workHeight) {
-        boolean contains(int px, int py) {
-            return px >= x && py >= y && px < x + width && py < y + height;
-        }
-    }
-
     private record Frame(int x, int y, int width, int height) {}
-
-    private static List<Monitor> monitors() {
-        List<Monitor> result = new ArrayList<>();
-        PointerBuffer handles = GLFW.glfwGetMonitors();
-        if (handles == null) return result;
-        long primary = GLFW.glfwGetPrimaryMonitor();
-        int platform = GLFW.glfwGetPlatform();
-        int[] x = new int[1], y = new int[1], w = new int[1], h = new int[1];
-        for (int i = 0; i < handles.limit(); i++) {
-            long m = handles.get(i);
-            GLFW.glfwGetMonitorPos(m, x, y);
-            int px = x[0], py = y[0];
-            GLFWVidMode mode = GLFW.glfwGetVideoMode(m);
-            int width = mode != null ? mode.width() : 0;
-            int height = mode != null ? mode.height() : 0;
-            GLFW.glfwGetMonitorWorkarea(m, x, y, w, h);
-            result.add(new Monitor(monitorName(m, platform), m == primary, px, py, width, height,
-                x[0], y[0], w[0], h[0]));
-        }
-        return result;
-    }
-
-    /**
-     * GLFW's monitor name is the output name on Linux ("DP-1") but only the model string on
-     * Windows, which repeats for identical monitors; the adapter name is the unique one there.
-     */
-    private static String monitorName(long monitor, int platform) {
-        if (platform == GLFW.GLFW_PLATFORM_WIN32) {
-            String adapter = GLFWNativeWin32.glfwGetWin32Adapter(monitor);
-            if (adapter != null && !adapter.isEmpty()) return adapter;
-        }
-        String name = GLFW.glfwGetMonitorName(monitor);
-        return name != null ? name : "";
-    }
 
     private static Monitor findMonitor(List<Monitor> monitors, String name) {
         for (Monitor m : monitors) {
-            if (m.name.equals(name)) return m;
+            if (m.name().equals(name)) return m;
         }
         return null;
     }
@@ -321,23 +263,16 @@ public class WindowOutbound extends BaseOutbound {
             if (m.contains(frame.x, frame.y)) return m;
         }
         for (Monitor m : monitors) {
-            if (m.primary) return m;
+            if (m.primary()) return m;
         }
         return monitors.isEmpty() ? null : monitors.get(0);
     }
 
     /** Outer frame rect in screen coordinates. Position is unavailable on Wayland and read as 0,0. */
-    private static Frame currentFrame(long handle, boolean canMove) {
-        int[] a = new int[1], b = new int[1], c = new int[1], d = new int[1];
-        int x = 0, y = 0;
-        if (canMove) {
-            GLFW.glfwGetWindowPos(handle, a, b);
-            x = a[0];
-            y = b[0];
-        }
-        GLFW.glfwGetWindowSize(handle, a, b);
-        int w = a[0], h = b[0];
-        GLFW.glfwGetWindowFrameSize(handle, a, b, c, d);
-        return new Frame(x - a[0], y - b[0], w + a[0] + c[0], h + b[0] + d[0]);
+    private static Frame currentFrame(long handle) {
+        WindowGeometry.Rect content = NativeWindow.contentRect(handle);
+        WindowGeometry.Insets insets = NativeWindow.frameInsets(handle);
+        return new Frame(content.x() - insets.left(), content.y() - insets.top(),
+            content.width() + insets.left() + insets.right(), content.height() + insets.top() + insets.bottom());
     }
 }

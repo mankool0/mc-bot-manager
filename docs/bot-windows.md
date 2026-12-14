@@ -13,7 +13,8 @@ tile them (see below). The Prism hook does the same for Prism Launcher's own win
 - **Title**: the account name is appended to the title, e.g.
   `Minecraft 1.21.11 - Multiplayer (3rd-party) [BotName]`.
 - **No focus on create**: the window is created with GLFW's `FOCUSED` and `FOCUS_ON_SHOW` hints
-  off, so the game never asks for focus itself. Windows honours that outright. On X11 and XWayland
+  off (SDL's `WINDOW_ACTIVATE_WHEN_SHOWN` on Minecraft 26.3+, which uses SDL instead of GLFW), so
+  the game never asks for focus itself. Windows honours that outright. On X11 and XWayland
   the window manager has the final say over freshly mapped windows, and some (KWin at its default
   focus-stealing level) still activate them - see the KDE rule below. Native Wayland compositors
   ignore the hints entirely.
@@ -25,16 +26,16 @@ tile them (see below). The Prism hook does the same for Prism Launcher's own win
   itself after 10 seconds.
 - **X11 over Wayland**: on a Wayland desktop the game runs under XWayland rather than as a native
   Wayland client, because Wayland does not let applications position their own windows and the
-  manager's tiling would be a no-op. Minecraft 26.1+ already prefers X11 on its own; the mod extends
-  that to 1.21.x.
+  manager's tiling would be a no-op. Minecraft 26.1 and 26.2 already prefer X11 on their own; the
+  mod extends that to 1.21.x and to 26.3+, where SDL would pick Wayland.
 
 JVM arguments (Prism Launcher -> instance -> Settings -> Java arguments) to change the defaults:
 
 | Argument | Effect |
 |---|---|
-| `-Dmcbot.window.focus=true` | Keep GLFW's default behaviour where a new window takes focus |
+| `-Dmcbot.window.focus=true` | Keep the default behaviour where a new window takes focus |
 | `-Dmcbot.window.deferShow=false` | Map the window as soon as the game creates it instead of waiting for the manager's placement |
-| `-Dmcbot.window.nativeWayland=true` | Let GLFW pick native Wayland on 1.21.x. Window placement will not work |
+| `-Dmcbot.window.nativeWayland=true` | Let the game pick native Wayland on 1.21.x and 26.3+. Window placement will not work |
 
 The window class and title are always applied.
 

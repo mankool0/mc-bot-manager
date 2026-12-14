@@ -223,8 +223,12 @@ qt_add_executable(mc-bot-manager
 add_dependencies(mc-bot-manager generate_stubs)
 
 # ---- Client mod jars ----
-set(CLIENT_MOD_MC_VERSIONS "1.21.4;1.21.11;26.1.2" CACHE STRING
-    "Minecraft versions to bundle the client mod for")
+# Not a cache default: CMake keeps a cached value over a changed default, so a version added here
+# would never reach an existing build directory.
+set(CLIENT_MOD_MC_VERSIONS 1.21.4 1.21.11 26.1.2 26.2 26.3)
+set(CLIENT_MOD_EXTRA_MC_VERSIONS "" CACHE STRING
+    "More Minecraft versions to bundle the client mod for, beyond CLIENT_MOD_MC_VERSIONS")
+list(APPEND CLIENT_MOD_MC_VERSIONS ${CLIENT_MOD_EXTRA_MC_VERSIONS})
 set(CLIENT_MOD_JARS_DIR "" CACHE PATH
     "Directory of prebuilt client mod jars. Set to skip the Gradle build (CI passes its build-client artifacts here)")
 set(CLIENT_MODS_OUTPUT_DIR "${CMAKE_BINARY_DIR}/client-mods")

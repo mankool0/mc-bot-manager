@@ -26,7 +26,7 @@ Two components communicate over Protocol Buffers via Unix domain sockets:
 
 **Client:**
 - Minecraft 1.21.4 or 1.21.11: JDK 21
-- Minecraft 26.1.2: JDK 25
+- Minecraft 26.1.2, 26.2 or 26.3: JDK 25
 - Fabric Loader
 - [Meteor Client](https://meteorclient.com/)
 - [Baritone](https://github.com/cabaletta/baritone) (for pathfinding)
