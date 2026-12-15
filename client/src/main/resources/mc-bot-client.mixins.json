@@ -19,6 +19,7 @@
     "MinecraftTitleMixin",
     "ProjectileOwnerMixin",
     "HeldAttackMixin",
+    "MinecraftInputInvoker",
     "LocalPlayerMoveMixin",
     "PacketReceiveMixin",
     "PacketBundleMixin",
