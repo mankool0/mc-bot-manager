@@ -19,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -49,6 +50,7 @@ public class WorldOutbound extends BaseOutbound {
     private static WorldOutbound instance;
     private final Set<ChunkPos> sentChunks = Collections.synchronizedSet(new HashSet<>());
     private final Set<SectionKey> pendingLightSections = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private boolean itemRegistryWanted;
 
     public WorldOutbound(Minecraft client, PipeConnection connection) {
         super(client, connection);
@@ -119,11 +121,25 @@ public class WorldOutbound extends BaseOutbound {
      */
     public void handleItemRegistryResponse(Registry.ItemRegistryResponse response) {
         if (response.getStatus() == World.RegistryStatus.NEED_IT) {
-            LOGGER.info("Manager needs item registry, building and sending...");
-            sendFullItemRegistry();
+            itemRegistryWanted = true;
+            if (!sendItemRegistryIfReady()) {
+                LOGGER.info("Manager needs item registry, sending it once a world has loaded");
+            }
         } else {
             LOGGER.info("Manager already has item registry");
         }
+    }
+
+    // On 26.1+ an item's components (stack size, durability, name) are only bound once a world's
+    // registries load, so at the title screen building a stack throws.
+    private boolean sendItemRegistryIfReady() {
+        if (!itemRegistryWanted || !VersionCompat.isItemComponentsBound(Items.AIR)) {
+            return false;
+        }
+        itemRegistryWanted = false;
+        LOGGER.info("Manager needs item registry, building and sending...");
+        sendFullItemRegistry();
+        return true;
     }
 
     /**
@@ -218,6 +234,7 @@ public class WorldOutbound extends BaseOutbound {
 
     @Override
     protected void onClientTick(Minecraft client) {
+        sendItemRegistryIfReady();
         if (pendingLightSections.isEmpty()) return;
         Set<SectionKey> toScan = new HashSet<>(pendingLightSections);
         pendingLightSections.clear();
