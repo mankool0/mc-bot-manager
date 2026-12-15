@@ -165,7 +165,7 @@ bot.use_item(bot.Hand.OFF)  # Right-click with the offhand
 
 ### `hold_use(enabled, duration_ticks=0, bot_name="")`
 
-Hold or release the right-click use button in-game. While enabled the client keeps the use key pressed every tick, so the game itself starts, continues and completes the use exactly as for a player holding the button: eating and drinking finish, a bow charges until release, a shield stays up. Main hand is tried first, then the offhand, as in-game.
+Hold or release the right-click use button in-game. While enabled the client keeps the use key pressed every tick, so the game itself starts, continues and completes the use exactly as for a player holding the button: eating and drinking finish, a bow charges until release, a shield stays up. Main hand is tried first, then the offhand, as in-game. Unlike a real button it keeps working while a screen such as chat is open.
 
 With nothing in progress the game re-triggers the use every four ticks, so holding past the end of an eat starts on the next item in the stack. That second use is cancelled by the release without consuming anything as long as it has not run to completion, which is why the example below holds for 40 ticks to eat exactly one item (eating takes 32).
 
@@ -209,15 +209,15 @@ if bot.get_hold_use():
 
 ### `hold_attack(enabled, duration_ticks=0, target=None, bot_name="")`
 
-Hold or release the left-click attack button in-game. While enabled, the game breaks whatever block the crosshair is on. Like a real button it only works while no screen is open.
+Hold or release the left-click attack button in-game. While enabled, the game breaks whatever block the crosshair is on. Unlike a real button it keeps working while a screen such as chat is open.
 
-With `target` set, the hold only attacks that one block and releases itself the tick the block turns to air. Use it to break a single block: a release sent from a script instead cannot arrive before the round trip is over, and the game spends that time starting on whatever block was behind the one just broken.
+With `target` set, the hold breaks that one block wherever the crosshair is (so freecam does not get in the way) and releases itself the tick the block turns to air. Use it to break a single block: a release sent from a script instead cannot arrive before the round trip is over, and the game spends that time starting on whatever block was behind the one just broken.
 
 **Parameters:**
 
 - `enabled` (`bool`) - `True` to start holding attack, `False` to release
 - `duration_ticks` (`int`, optional) - Auto-release after this many game ticks. `0` holds indefinitely until an explicit `False` call (default: `0`)
-- `target` (`tuple[int, int, int]`, optional) - Block to break. Ticks where the crosshair is on another block are skipped, and the hold releases itself once this block is gone (default: `None`, attack whatever is targeted)
+- `target` (`tuple[int, int, int]`, optional) - Block to break, whatever the crosshair is on. The hold releases itself once this block is gone (default: `None`, attack whatever is targeted)
 - `bot_name` (`str`, optional) - Bot name, defaults to current bot
 
 ```python

@@ -18,6 +18,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import mankool.mcBotClient.mixin.client.MinecraftInputInvoker;
 import mankool.mcBotClient.util.VersionCompat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,21 +39,44 @@ public class WorldInteractionHandler extends BaseInboundHandler {
     private boolean holdingAttack = false;
     private int holdAttackTicksRemaining = 0;  // 0 = indefinite
     private BlockPos attackTarget = null;  // null = whatever the crosshair is on
+    private BlockHitResult attackHit = null;
     private boolean holdingUse = false;
     private int holdUseTicksRemaining = 0;  // 0 = indefinite
     // Key bindings held for the manager, each with its ticks remaining (0 = indefinite).
     private final Map<World.HeldKey, Integer> heldKeys = new EnumMap<>(World.HeldKey.class);
 
-    // Called from HeldAttackMixin, so the target is matched against the hit result vanilla is
-    // about to dig rather than last tick's.
     public static boolean isHoldingAttack() {
-        return instance != null && instance.attackPressed();
+        return instance != null && instance.holdingAttack;
     }
 
-    private boolean attackPressed() {
-        if (!holdingAttack) return false;
-        if (attackTarget == null) return true;
-        return client.hitResult instanceof BlockHitResult bhr && bhr.getBlockPos().equals(attackTarget);
+    // What HeldAttackMixin gives vanilla to dig in place of the crosshair, so a targeted hold
+    // digs its block whether or not the crosshair is on it. Null leaves the crosshair alone.
+    public static HitResult attackHitOverride() {
+        return instance != null ? instance.targetHit() : null;
+    }
+
+    private BlockHitResult targetHit() {
+        if (!holdingAttack || attackTarget == null) return null;
+        LocalPlayer player = client.player;
+        ClientLevel level = client.level;
+        if (player == null || level == null) return null;
+        if (attackHit == null || !attackHit.getBlockPos().equals(attackTarget)) {
+            Vec3 eye = player.getEyePosition();
+            attackHit = rayTraceBlock(level, player, eye, attackTarget, VersionCompat.getBlockReachDistance(player))
+                .orElseGet(() -> {
+                    // Out of sight: the server only checks distance, any face does
+                    Vec3 center = Vec3.atCenterOf(attackTarget);
+                    return new BlockHitResult(center, faceToward(eye.subtract(center)), attackTarget, false);
+                });
+        }
+        return attackHit;
+    }
+
+    private static Direction faceToward(Vec3 v) {
+        double ax = Math.abs(v.x), ay = Math.abs(v.y), az = Math.abs(v.z);
+        if (ay >= ax && ay >= az) return v.y > 0 ? Direction.UP : Direction.DOWN;
+        if (ax >= az) return v.x > 0 ? Direction.EAST : Direction.WEST;
+        return v.z > 0 ? Direction.SOUTH : Direction.NORTH;
     }
 
     public WorldInteractionHandler(Minecraft client, PipeConnection connection) {
@@ -83,8 +107,7 @@ public class WorldInteractionHandler extends BaseInboundHandler {
         attackTarget = command.hasTarget()
             ? new BlockPos(command.getTarget().getX(), command.getTarget().getY(), command.getTarget().getZ())
             : null;
-        // Grabbing the mouse parks missTime at 10000 and only a button-up tick clears it, which a
-        // hold never has.
+        attackHit = null;
         client.missTime = 0;
     }
 
@@ -92,6 +115,7 @@ public class WorldInteractionHandler extends BaseInboundHandler {
         holdingAttack = false;
         holdAttackTicksRemaining = 0;
         attackTarget = null;
+        attackHit = null;
         if (client.gameMode != null) {
             client.gameMode.stopDestroyBlock();
         }
@@ -210,6 +234,12 @@ public class WorldInteractionHandler extends BaseInboundHandler {
         }
         if (!holdingUse || client.player == null) return;
         client.options.keyUse.setDown(true);
+        // With a screen up vanilla never reads the key, so start the use the way it would
+        MinecraftInputInvoker input = (MinecraftInputInvoker) client;
+        if (VersionCompat.currentScreen(client) != null && client.gameMode != null
+                && input.mcbot$getRightClickDelay() == 0 && !client.player.isUsingItem()) {
+            input.mcbot$startUseItem();
+        }
     }
 
     // Vanilla does the digging (see HeldAttackMixin); this only decides when the hold ends.
@@ -221,11 +251,19 @@ public class WorldInteractionHandler extends BaseInboundHandler {
                 return;
             }
         }
-        if (!holdingAttack || attackTarget == null) return;
+        if (!holdingAttack) return;
         // Releasing here rather than waiting for the manager to notice the break: that round trip
         // is time vanilla spends starting on the block behind it.
-        if (client.level == null || client.level.getBlockState(attackTarget).isAir()) {
+        if (attackTarget != null && (client.level == null || client.level.getBlockState(attackTarget).isAir())) {
             releaseAttack();
+            return;
+        }
+        // Closing a screen grabs the mouse, which parks missTime at 10000 until a button-up tick
+        client.missTime = 0;
+        // Vanilla only runs continueAttack with no screen up, so chat open would stop the dig.
+        // This runs at the head of the tick, before vanilla's own check.
+        if (VersionCompat.currentScreen(client) != null && client.player != null && client.gameMode != null) {
+            ((MinecraftInputInvoker) client).mcbot$continueAttack(true);
         }
     }
 

@@ -453,7 +453,7 @@ This is used to open containers, press buttons, use beds, place blocks against a
 - `z` (`int`) - Block Z coordinate
 - `sneak` (`bool`, optional) - Whether to sneak while interacting (default: False)
 - `look_at_block` (`bool`, optional) - Whether to rotate and look at the block before interacting (default: True)
-- `face` (`world.BlockFace`, optional) - Which face of the block to interact with. When set to anything other than `AUTO`, bypasses the automatic raytrace and clicks the specified face directly regardless of bot position (default: `world.BlockFace.AUTO`)
+- `face` (`world.BlockFace`, optional) - Which face of the block to interact with. When set to anything other than `AUTO`, clicks that face instead of the first visible one. The face must be visible from the bot within reach, or nothing happens; `can_reach_blocks` with a `ReachQuery` face tells which are (default: `world.BlockFace.AUTO`)
 - `bot_name` (`str`, optional) - Bot name, defaults to current bot
 
 **Raises:** `RuntimeError` if bot not found or not online
